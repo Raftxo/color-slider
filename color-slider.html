@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Color Slider</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Space Mono', monospace;
+      transition: background-color 0.15s ease;
+    }
+
+    /* Custom slider track & thumb */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: rgba(255,255,255,0.25);
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: white;
+      margin-top: -12px;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.3);
+      border: 3px solid rgba(255,255,255,0.8);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.4);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: rgba(255,255,255,0.25);
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: white;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.3);
+      border: 3px solid rgba(255,255,255,0.8);
+      cursor: pointer;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    .hue-label {
+      transition: color 0.2s ease;
+    }
+
+    .spectrum-bar {
+      height: 6px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        to right,
+        hsl(0,80%,55%),
+        hsl(30,80%,55%),
+        hsl(60,80%,55%),
+        hsl(90,80%,55%),
+        hsl(120,80%,55%),
+        hsl(150,80%,55%),
+        hsl(180,80%,55%),
+        hsl(210,80%,55%),
+        hsl(240,80%,55%),
+        hsl(270,80%,55%),
+        hsl(300,80%,55%),
+        hsl(330,80%,55%),
+        hsl(360,80%,55%)
+      );
+      margin-bottom: 20px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body id="body" class="min-h-screen flex items-center justify-center">
+
+  <div class="card rounded-3xl p-10 w-full max-w-md mx-6 shadow-2xl">
+    <!-- Title -->
+    <div class="text-center mb-8">
+      <p class="text-white text-opacity-60 text-xs tracking-widest uppercase mb-1">Matiz cromático</p>
+      <h1 id="colorName" class="text-white text-2xl font-bold tracking-tight">—</h1>
+    </div>
+
+    <!-- Color preview circle -->
+    <div class="flex justify-center mb-8">
+      <div id="colorCircle"
+           class="w-24 h-24 rounded-full shadow-lg border-4 border-white border-opacity-30 transition-all duration-150"
+           style="background: hsl(180, 80%, 55%);">
+      </div>
+    </div>
+
+    <!-- Spectrum bar (decorative) -->
+    <div class="spectrum-bar"></div>
+
+    <!-- Slider -->
+    <div class="mb-6">
+      <input
+        type="range"
+        id="hueSlider"
+        min="0"
+        max="360"
+        value="180"
+        class="w-full"
+        oninput="updateColor(this.value)"
+      />
+    </div>
+
+    <!-- Hue value display -->
+    <div class="flex justify-between items-center">
+      <span class="text-white text-opacity-50 text-xs">0°</span>
+      <span id="hueValue" class="text-white font-bold text-sm tracking-widest">180°</span>
+      <span class="text-white text-opacity-50 text-xs">360°</span>
+    </div>
+
+    <!-- HSL display -->
+    <div class="mt-6 p-4 rounded-xl bg-black bg-opacity-20 text-center">
+      <span id="hslCode" class="text-white text-opacity-70 text-xs font-mono tracking-wide">
+        hsl(180, 80%, 42%)
+      </span>
+    </div>
+  </div>
+
+  <script>
+    const colorNames = {
+      0:   'Rojo',       15:  'Rojo-Naranja',  30:  'Naranja',
+      45:  'Ámbar',      60:  'Amarillo',       75:  'Lima',
+      90:  'Verde Lima', 120: 'Verde',           150: 'Esmeralda',
+      180: 'Cian',       210: 'Celeste',         240: 'Azul',
+      270: 'Violeta',    300: 'Magenta',         330: 'Rosa',
+      360: 'Rojo',
+    };
+
+    function getColorName(hue) {
+      const keys = Object.keys(colorNames).map(Number).sort((a,b)=>a-b);
+      let closest = keys[0];
+      let minDiff = Math.abs(hue - closest);
+      for (const k of keys) {
+        const diff = Math.abs(hue - k);
+        if (diff < minDiff) { minDiff = diff; closest = k; }
+      }
+      return colorNames[closest];
+    }
+
+    function updateColor(val) {
+      const hue = parseInt(val);
+      const bgColor  = `hsl(${hue}, 65%, 42%)`;
+      const circleColor = `hsl(${hue}, 80%, 55%)`;
+
+      document.getElementById('body').style.backgroundColor = bgColor;
+      document.getElementById('colorCircle').style.background = circleColor;
+      document.getElementById('hueValue').textContent = `${hue}°`;
+      document.getElementById('hslCode').textContent = `hsl(${hue}, 65%, 42%)`;
+      document.getElementById('colorName').textContent = getColorName(hue);
+    }
+
+    // Init
+    updateColor(180);
+  </script>
+</body>
+</html>
